@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WaitlistFlow — Appointment Waitlist &amp; No-Show Recovery</title>
+<meta name="description" content="WaitlistFlow fills cancelled slots in minutes: smart waitlist matching, no-show risk scores and ready-to-send SMS/email drafts for clinics and salons. A FlowCraft Agency demo.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="30" height="30" fill="none">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#38BDF8"/>
+        <path d="M9 9h14M9 16h9M9 23h12" stroke="#06202e" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="23.5" cy="16" r="2.6" fill="#06202e"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Waitlist<span>Flow</span></h1>
+      <p>Appointment waitlist &amp; no-show recovery</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="biz">
+      <strong id="bizName">Glow &amp; Care Studio</strong>
+      <span id="todayLabel"></span>
+    </div>
+    <button class="btn btn-ghost" id="resetBtn" type="button">Reset demo data</button>
+    <a class="btn btn-primary" href="#slotPanel">A slot just opened</a>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- Stats -->
+  <section class="stats" aria-label="Key numbers">
+    <article class="stat">
+      <span class="stat-label">People waiting</span>
+      <strong class="stat-value" id="statWaiting">0</strong>
+      <span class="stat-note" id="statWaitingNote">across all services</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">Slots recovered</span>
+      <strong class="stat-value" id="statRecovered">0</strong>
+      <span class="stat-note">filled from the waitlist</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">Revenue saved</span>
+      <strong class="stat-value accent" id="statRevenue">$0</strong>
+      <span class="stat-note">from recovered appointments</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">High no-show risk</span>
+      <strong class="stat-value warn" id="statRisk">0</strong>
+      <span class="stat-note">need a confirmation nudge</span>
+    </article>
+    <article class="stat">
+      <span class="stat-label">Average wait</span>
+      <strong class="stat-value" id="statAvgWait">0d</strong>
+      <span class="stat-note">longest-waiting first</span>
+    </article>
+  </section>
+
+  <div class="grid">
+
+    <!-- Waitlist -->
+    <section class="card card-wide" aria-labelledby="waitlistTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="waitlistTitle">Waitlist</h2>
+          <p>Longest-waiting clients first. Risk score predicts who may not show up.</p>
+        </div>
+        <span class="pill" id="waitlistCount">0 waiting</span>
+      </div>
+
+      <div class="toolbar">
+        <label class="search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input type="search" id="searchInput" placeholder="Search name, phone or service…" autocomplete="off">
+        </label>
+        <select id="filterService" aria-label="Filter by service">
+          <option value="all">All services</option>
+        </select>
+        <select id="filterStatus" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="waiting">Waiting</option>
+          <option value="offered">Offered a slot</option>
+          <option value="confirmed">Confirmed</option>
+        </select>
+        <select id="filterRisk" aria-label="Filter by risk">
+          <option value="all">Any risk</option>
+          <option value="low">Low risk</option>
+          <option value="medium">Medium risk</option>
+          <option value="high">High risk</option>
+        </select>
+        <select id="sortSelect" aria-label="Sort waitlist">
+          <option value="wait">Longest waiting</option>
+          <option value="risk-high">Highest risk</option>
+          <option value="risk-low">Lowest risk</option>
+          <option value="value">Highest value</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" id="waitlistTable">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th>Service</th>
+              <th>Preferred time</th>
+              <th>Waiting</th>
+              <th>No-show risk</th>
+              <th>Status</th>
+              <th class="th-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="waitlistBody"></tbody>
+        </table>
+        <p class="empty" id="emptyState" hidden>No clients match. Add someone below, or clear the filters.</p>
+      </div>
+    </section>
+
+    <!-- Slot opens -->
+    <section class="card" id="slotPanel" aria-labelledby="slotTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="slotTitle">A slot just opened</h2>
+          <p>Someone cancelled? Match the slot to the best person waiting — in seconds.</p>
+        </div>
+        <span class="live-dot" aria-hidden="true"></span>
+      </div>
+
+      <form id="slotForm" class="form">
+        <label>
+          Service
+          <select id="slotService" required></select>
+        </label>
+        <div class="form-row">
+          <label>
+            Date
+            <input type="date" id="slotDate" required>
+          </label>
+          <label>
+            Time
+            <input type="time" id="slotTime" required>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            With
+            <select id="slotStaff">
+              <option>Any staff member</option>
+              <option>Dr. Rahman</option>
+              <option>Sara — Senior Stylist</option>
+              <option>Imran — Physio</option>
+              <option>Nusrat — Skin Specialist</option>
+            </select>
+          </label>
+          <label>
+            Slot value ($)
+            <input type="number" id="slotValue" min="0" step="1" value="65">
+          </label>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Find best match</button>
+      </form>
+
+      <div id="matchResults" class="matches" aria-live="polite"></div>
+    </section>
+
+    <!-- Add client -->
+    <section class="card" aria-labelledby="addTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="addTitle">Add to waitlist</h2>
+          <p>Risk score is calculated automatically from booking history.</p>
+        </div>
+      </div>
+      <form id="addForm" class="form">
+        <div class="form-row">
+          <label>
+            Client name
+            <input type="text" id="addName" placeholder="e.g. Ayesha Khan" required autocomplete="off">
+          </label>
+          <label>
+            Phone
+            <input type="tel" id="addPhone" placeholder="+1 555 010 2233" autocomplete="off">
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            Service
+            <select id="addService" required></select>
+          </label>
+          <label>
+            Preferred time
+            <select id="addWindow">
+              <option value="any">Any time</option>
+              <option value="morning">Morning (8–12)</option>
+              <option value="afternoon">Afternoon (12–5)</option>
+              <option value="evening">Evening (5–9)</option>
+              <option value="weekend">Weekend only</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            Flexibility
+            <select id="addFlex">
+              <option value="high">Very flexible — short notice OK</option>
+              <option value="medium" selected>Somewhat flexible</option>
+              <option value="low">Fixed times only</option>
+            </select>
+          </label>
+          <label>
+            Past no-shows
+            <select id="addNoShows">
+              <option value="0">None — always shows up</option>
+              <option value="1">1 missed appointment</option>
+              <option value="2">2 missed appointments</option>
+              <option value="3">3 or more</option>
+            </select>
+          </label>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="addConfirmed">
+          <span>Client confirmed they want short-notice offers (SMS/email)</span>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Add client</button>
+        <p class="form-msg" id="addMsg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Message drafts -->
+    <section class="card" aria-labelledby="msgTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="msgTitle">Message draft</h2>
+          <p>Pick a client and a template — copy, paste, send. No typing from scratch.</p>
+        </div>
+        <div class="channel-toggle" role="group" aria-label="Channel">
+          <button type="button" class="toggle active" id="channelSms">SMS</button>
+          <button type="button" class="toggle" id="channelEmail">Email</button>
+        </div>
+      </div>
+      <form id="msgForm" class="form">
+        <div class="form-row">
+          <label>
+            Client
+            <select id="msgClient"></select>
+          </label>
+          <label>
+            Template
+            <select id="msgTemplate">
+              <option value="offer">Slot offer — a space opened up</option>
+              <option value="reminder">Confirmation reminder</option>
+              <option value="recovery">No-show recovery — rebook kindly</option>
+              <option value="confirmed">Booking confirmed</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Draft
+          <textarea id="msgDraft" rows="6" readonly></textarea>
+        </label>
+        <div class="msg-foot">
+          <span id="msgMeta">0 characters</span>
+          <button class="btn btn-primary" type="button" id="copyBtn">Copy draft</button>
+        </div>
+        <p class="form-msg" id="copyMsg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- Activity -->
+    <section class="card" aria-labelledby="activityTitle">
+      <div class="card-head">
+        <div>
+          <h2 id="activityTitle">Recent activity</h2>
+          <p>Every offer, confirmation and recovery, in one place.</p>
+        </div>
+      </div>
+      <ul class="activity" id="activityList"></ul>
+    </section>
+
+  </div>
+
+  <section class="how">
+    <h2>How WaitlistFlow pays for itself</h2>
+    <div class="how-grid">
+      <article>
+        <strong>1 · A cancellation happens</strong>
+        <p>Instead of an empty chair, the open slot is matched to the waitlist by service, time window, flexibility and how long each person has waited.</p>
+      </article>
+      <article>
+        <strong>2 · The right person gets the offer</strong>
+        <p>A ready-made SMS or email goes out in one copy-paste. Reliable clients are ranked ahead of repeat no-shows automatically.</p>
+      </article>
+      <article>
+        <strong>3 · Risk is flagged early</strong>
+        <p>Every client carries a no-show risk score, so high-risk bookings get a confirmation nudge before they become empty slots.</p>
+      </article>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <p>WaitlistFlow — a live demo by <strong>FlowCraft Agency</strong>. Built with plain HTML, CSS and JavaScript. Demo data is stored only in your browser.</p>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/app.js"></script>
+</body>
+</html>
